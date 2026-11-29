@@ -156,7 +156,7 @@ export function AdminPinGate({
       <header className="bg-white/95 border-b border-slate-200/80">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <span className="font-display text-lg font-bold text-slate-900 truncate">
-            {schoolName || 'وصال'}
+            {schoolName || 'منصة التجميع'}
           </span>
 
           <div className="flex items-center gap-3">

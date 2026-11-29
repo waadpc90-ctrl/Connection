@@ -74,6 +74,7 @@ export function GradesTab({
   const [customSubject, setCustomSubject] = useState<string>('');
   const [title, setTitle] = useState<string>('امتحان الشهر الأول');
   const [maxScore, setMaxScore] = useState<number>(100);
+  const [maxScoreInput, setMaxScoreInput] = useState<string>('100');
   const [date, setDate] = useState<string>(getTodayIso());
 
   const [editingSubjects, setEditingSubjects] = useState<boolean>(false);
@@ -234,6 +235,17 @@ export function GradesTab({
     batchScores: Record<string, string>,
     batchNotes: Record<string, string>
   ) => {
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getTodayIso();
+    if (safeDate !== date) {
+      setDate(safeDate);
+    }
+    const parsedMax = Number(maxScoreInput);
+    const safeMaxScore =
+      Number.isFinite(parsedMax) && parsedMax >= 1 ? Math.min(1000, Math.round(parsedMax)) : maxScore;
+    if (safeMaxScore !== maxScore) {
+      setMaxScore(safeMaxScore);
+    }
+    setMaxScoreInput(String(safeMaxScore));
     setSaving(true);
     try {
       const created = await saveClassGradesBatch(
@@ -246,8 +258,8 @@ export function GradesTab({
         {
           subject: activeSubject,
           title: title.trim() || 'تقييم',
-          maxScore,
-          date,
+          maxScore: safeMaxScore,
+          date: safeDate,
           scores: batchScores,
           notes: batchNotes,
         }
@@ -265,7 +277,11 @@ export function GradesTab({
 
   const handleManualPublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || enteredCount === 0) {
+    if (!title.trim()) {
+      onNotify('error', 'اكتب عنوان الامتحان أو التقييم أولاً.');
+      return;
+    }
+    if (enteredCount === 0) {
       onNotify('error', 'أدخل درجة واحدة على الأقل.');
       return;
     }
@@ -442,8 +458,24 @@ export function GradesTab({
                 type="number"
                 min={1}
                 max={1000}
-                value={maxScore}
-                onChange={(e) => setMaxScore(Math.max(1, Number(e.target.value) || 100))}
+                value={maxScoreInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setMaxScoreInput(val);
+                  const n = Number(val);
+                  if (val.trim() !== '' && Number.isFinite(n) && n >= 1) {
+                    setMaxScore(Math.min(1000, Math.round(n)));
+                  }
+                }}
+                onBlur={() => {
+                  const n = Number(maxScoreInput);
+                  const clamped =
+                    maxScoreInput.trim() !== '' && Number.isFinite(n) && n >= 1
+                      ? Math.min(1000, Math.round(n))
+                      : 100;
+                  setMaxScore(clamped);
+                  setMaxScoreInput(String(clamped));
+                }}
                 aria-label="الدرجة العظمى"
                 className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-700"
               />

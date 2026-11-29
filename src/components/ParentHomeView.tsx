@@ -150,7 +150,7 @@ export function ParentHomeView({
               <GraduationCap className="w-4 h-4" />
             </div>
             <span className="font-display text-base font-bold text-slate-900 truncate">
-              {directory?.schoolName || 'وصال'}
+              {directory?.schoolName || 'منصة التجميع'}
             </span>
           </div>
 

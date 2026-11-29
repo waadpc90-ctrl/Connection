@@ -60,6 +60,7 @@ export function ParentPassView({
       return;
     }
 
+    lastSeenAlertIdRef.current = null;
     setLoading(true);
     setNotFound(false);
     const passRef = doc(db, 'passes', passToken);

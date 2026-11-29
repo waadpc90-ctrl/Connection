@@ -168,6 +168,8 @@ export function StagePortalView({
       return;
     }
 
+    lastSeenBroadcastIdRef.current = null;
+    setFreshBroadcast(null);
     setLoading(true);
     setNotFound(false);
 

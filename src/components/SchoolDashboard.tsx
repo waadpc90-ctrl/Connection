@@ -429,7 +429,7 @@ export function SchoolDashboard({
     return (
       <div className="min-h-screen bg-[#F7F8F7] flex items-center justify-center p-6">
         <div className="text-center">
-          <p className="font-display text-2xl font-bold text-slate-900 mb-2">وصال</p>
+          <p className="font-display text-2xl font-bold text-slate-900 mb-2">منصة التجميع</p>
           <p className="text-sm text-slate-500">جاري التحقق من صلاحية الدخول...</p>
         </div>
       </div>
@@ -442,7 +442,7 @@ export function SchoolDashboard({
       <div className="min-h-screen bg-[#F7F8F7] text-slate-900 flex flex-col">
         <header className="bg-white/95 border-b border-slate-200/80">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-            <span className="font-display text-lg font-bold text-slate-900">وصال</span>
+            <span className="font-display text-lg font-bold text-slate-900">منصة التجميع</span>
             <button
               type="button"
               onClick={() => onOpenParentsPortal()}
@@ -530,7 +530,7 @@ export function SchoolDashboard({
               <GraduationCap className="w-4 h-4" />
             </div>
             <span className="font-display text-lg font-bold text-slate-900 whitespace-nowrap tracking-tight">
-              وصال
+              منصة التجميع
             </span>
           </div>
           <button
@@ -679,7 +679,7 @@ export function SchoolDashboard({
                   <div className="w-7 h-7 rounded-lg bg-emerald-800 text-white flex items-center justify-center shrink-0">
                     <GraduationCap className="w-4 h-4" />
                   </div>
-                  <span className="font-display text-base font-bold text-slate-900">وصال</span>
+                  <span className="font-display text-base font-bold text-slate-900">منصة التجميع</span>
                 </div>
                 <button
                   type="button"
@@ -983,6 +983,7 @@ export function SchoolDashboard({
                   classrooms={stageClassrooms}
                   allClassrooms={classrooms}
                   students={stageStudents}
+                  allStudents={students}
                   canDeleteRecords={canManageDestructiveRecords(
                     isSchoolOwner,
                     currentStaffMember?.role

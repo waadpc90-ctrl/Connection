@@ -20,6 +20,7 @@ import {
   getSchoolStageNames,
   getSchoolStageSubjectsMap,
   resolveClassroomStageId,
+  resolveRecordStageId,
   School,
   STAFF_ROLE_LABELS,
   StaffMember,
@@ -100,9 +101,16 @@ export function SettingsTab({
     () => classrooms.filter((c) => resolveClassroomStageId(c) === promoteToStage),
     [classrooms, promoteToStage]
   );
+  const classStageLookup = useMemo(
+    () => new Map(classrooms.map((c) => [c.id, resolveClassroomStageId(c)])),
+    [classrooms]
+  );
   const sourceStageStudentCount = useMemo(
-    () => students.filter((s) => s.stageId === promoteFromStage).length,
-    [students, promoteFromStage]
+    () =>
+      students.filter(
+        (s) => resolveRecordStageId(s.stageId, s.classId, classStageLookup) === promoteFromStage
+      ).length,
+    [students, promoteFromStage, classStageLookup]
   );
 
   useEffect(() => {

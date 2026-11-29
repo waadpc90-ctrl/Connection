@@ -40,6 +40,7 @@ import {
   PassAttendanceItem,
   PassGradeItem,
   resolveClassroomStageId,
+  resolveRecordStageId,
   sanitizeSchoolSubjects,
   sanitizeStageSubjects,
   School,
@@ -641,7 +642,7 @@ export async function sendStageCollectiveBroadcast(
             ? 'attendance'
             : 'announcement';
 
-    const CHUNK_SIZE = 10;
+    const CHUNK_SIZE = 8;
     for (let i = 0; i < targetedStudents.length; i += CHUNK_SIZE) {
       const chunk = targetedStudents.slice(i, i + CHUNK_SIZE);
       const batch = writeBatch(db);
@@ -653,7 +654,27 @@ export async function sendStageCollectiveBroadcast(
           updatedAt: serverTimestamp(),
         });
       }
-      await batch.commit();
+      try {
+        await batch.commit();
+      } catch {
+        // Fallback per-student so a single deleted/missing pass doc never breaks delivery
+        // or falsely reports failure after the collective stage broadcast was already posted.
+        await Promise.allSettled(
+          chunk.map((student) =>
+            updateDoc(doc(db, 'passes', student.passToken), {
+              stageId,
+              stageName: stageNames[stageId],
+              latestAlert: makePassAlert(
+                passAlertKind,
+                broadcast.title,
+                broadcast.body,
+                passImageRef
+              ),
+              updatedAt: serverTimestamp(),
+            })
+          )
+        );
+      }
     }
 
     const pushTitle = `${cleanSchoolName} — ${broadcast.title}`;
@@ -1229,7 +1250,7 @@ export async function updateSchoolSettings(
 
     await updateDoc(doc(db, 'schools', uid), schoolUpdatePayload);
 
-    const CHUNK_SIZE = 10;
+    const CHUNK_SIZE = 8;
     for (let i = 0; i < students.length; i += CHUNK_SIZE) {
       const chunk = students.slice(i, i + CHUNK_SIZE);
       const batch = writeBatch(db);
@@ -1245,7 +1266,24 @@ export async function updateSchoolSettings(
           updatedAt: serverTimestamp(),
         });
       }
-      await batch.commit();
+      try {
+        await batch.commit();
+      } catch {
+        await Promise.allSettled(
+          chunk.map((student) => {
+            const sid = student.stageId || classStageLookup.get(student.classId) || 'stage_1';
+            return updateDoc(doc(db, 'passes', student.passToken), {
+              schoolName: cleanName,
+              schoolWhatsapp: cleanPhone,
+              absenceAlertThreshold: cleanThreshold,
+              academicYear: cleanYear,
+              stageId: sid,
+              stageName: cleanStageNames[sid],
+              updatedAt: serverTimestamp(),
+            });
+          })
+        );
+      }
     }
 
     const schoolSnap = await getDoc(doc(db, 'schools', uid));
@@ -1426,8 +1464,9 @@ export async function bulkCreateStudentsWithPasses(
   }
 
   try {
-    // Each student writes 2 docs (student + pass), so chunk at 150 students = 300 ops (< 500 Firestore batch limit)
-    const CHUNK_SIZE = 150;
+    // Each student writes 2 docs (student + pass) with cross-doc existsAfter checks;
+    // chunk at 3 students (<= 18 rule DB lookups even for staff accounts, under Firestore's 20-call batch cap).
+    const CHUNK_SIZE = 3;
     for (let i = 0; i < validEntries.length; i += CHUNK_SIZE) {
       const chunk = validEntries.slice(i, i + CHUNK_SIZE);
       const batch = writeBatch(db);
@@ -1559,7 +1598,7 @@ export async function updateStudentAndPass(
         ...grdSnap.docs.map((d) => ({ ref: d.ref })),
       ];
 
-      const CHUNK = 150;
+      const CHUNK = 8;
       for (let i = 0; i < refsToSync.length; i += CHUNK) {
         const subBatch = writeBatch(db);
         for (const item of refsToSync.slice(i, i + CHUNK)) {
@@ -1618,8 +1657,8 @@ export async function deleteStudentWithPass(uid: string, student: Student): Prom
       }
     }
 
-    // Delete dependent records in safe batches (< 500 ops)
-    const CHUNK = 200;
+    // Delete dependent records in safe batches (<= 16 rule DB lookups per batch for deputies)
+    const CHUNK = 8;
     for (let i = 0; i < deleteRefs.length; i += CHUNK) {
       const depBatch = writeBatch(db);
       for (const ref of deleteRefs.slice(i, i + CHUNK)) {
@@ -1650,15 +1689,18 @@ export async function promoteStageStudents(
   const path = `schools/${uid}/students`;
   const stageNames = getSchoolStageNames(school);
   const cleanClassName = sanitizeText(targetClassroom.name, FIELD_LIMITS.className);
-  const targetStageStudents = allStudents.filter((s) => s.stageId === fromStageId);
+  const classStageLookup = new Map(allClassrooms.map((c) => [c.id, resolveClassroomStageId(c)]));
+  const targetStageStudents = allStudents.filter(
+    (s) => resolveRecordStageId(s.stageId, s.classId, classStageLookup) === fromStageId
+  );
 
   if (targetStageStudents.length === 0) {
     return { promotedCount: 0 };
   }
 
   try {
-    // Update students + passes in chunks of 100 (= 200 ops per batch)
-    const CHUNK = 100;
+    // Update students + passes in chunks of 4 (= 8 ops, safely under Firestore's 20-call rule limit)
+    const CHUNK = 4;
     for (let i = 0; i < targetStageStudents.length; i += CHUNK) {
       const chunk = targetStageStudents.slice(i, i + CHUNK);
       const batch = writeBatch(db);
@@ -1680,8 +1722,9 @@ export async function promoteStageStudents(
     }
 
     // Sync updated section student counts to stage portals
+    const promotedIds = new Set(targetStageStudents.map((s) => s.id));
     const updatedStudents = allStudents.map((s) =>
-      s.stageId === fromStageId
+      promotedIds.has(s.id)
         ? { ...s, stageId: toStageId, classId: targetClassroom.id, className: cleanClassName }
         : s
     );
@@ -1710,7 +1753,7 @@ export async function saveClassAttendanceBatch(
   try {
     const existingById = new Map(existingAllLogs.map((l) => [l.id, l]));
     const updatedLogsPool = [...existingAllLogs];
-    const CHUNK_SIZE = 5;
+    const CHUNK_SIZE = 3;
 
     for (let i = 0; i < classStudents.length; i += CHUNK_SIZE) {
       const chunk = classStudents.slice(i, i + CHUNK_SIZE);
@@ -1933,7 +1976,7 @@ export async function saveClassGradesBatch(
   }
 
   try {
-    const CHUNK_SIZE = 5;
+    const CHUNK_SIZE = 3;
     for (let i = 0; i < eligibleStudents.length; i += CHUNK_SIZE) {
       const chunk = eligibleStudents.slice(i, i + CHUNK_SIZE);
       const batch = writeBatch(db);
@@ -2067,12 +2110,13 @@ export async function pushInstantSummaryAlertToSection(
   allGrades: GradeEntry[]
 ): Promise<void> {
   const stageNames = getSchoolStageNames(school);
-  const CHUNK_SIZE = 10;
+  const CHUNK_SIZE = 8;
 
   try {
     for (let i = 0; i < sectionStudents.length; i += CHUNK_SIZE) {
       const chunk = sectionStudents.slice(i, i + CHUNK_SIZE);
       const batch = writeBatch(db);
+      const updates: Array<{ passToken: string; payload: Record<string, unknown> }> = [];
 
       for (const student of chunk) {
         const metrics = computePassMetrics(student.id, allLogs, allGrades, stageId);
@@ -2083,7 +2127,7 @@ export async function pushInstantSummaryAlertToSection(
             ? `إجمالي ${metrics.subjectsCount} مواد: ${metrics.totalScoreSum}/${metrics.totalMaxScoreSum} (${metrics.averagePercent}% — ${rating.label}) · الغياب: ${metrics.totalAbsent}.`
             : `تحديث سجل الحضور: الغياب بدون عذر ${metrics.totalAbsent} · التأخر ${metrics.totalLate}.`;
 
-        batch.update(doc(db, 'passes', student.passToken), {
+        const payload = {
           stageId,
           stageName: stageNames[stageId],
           averagePercent: metrics.averagePercent,
@@ -2095,10 +2139,18 @@ export async function pushInstantSummaryAlertToSection(
           recentGrades: metrics.recentGrades,
           latestAlert: makePassAlert('summary', title, body),
           updatedAt: serverTimestamp(),
-        });
+        };
+        updates.push({ passToken: student.passToken, payload });
+        batch.update(doc(db, 'passes', student.passToken), payload);
       }
 
-      await batch.commit();
+      try {
+        await batch.commit();
+      } catch {
+        await Promise.allSettled(
+          updates.map((u) => updateDoc(doc(db, 'passes', u.passToken), u.payload))
+        );
+      }
     }
 
     // Also notify the Stage QR Portal instantly via website

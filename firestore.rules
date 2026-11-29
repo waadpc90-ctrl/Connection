@@ -40,11 +40,15 @@ service cloud.firestore {
       return subId is string && subId.size() == 32 && subId.matches('^sub_[a-f0-9]{28}$');
     }
 
+    function isPrimaryAdmin() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'waadpc90@gmail.com';
+    }
+
     function isAdmin() {
-      return isVerified() && (
-        (request.auth.token.email is string && request.auth.token.email.lower() == 'waadpc90@gmail.com') ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isPrimaryAdmin() ||
+        (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     function isValidEmailKey(val) {
@@ -63,34 +67,47 @@ service cloud.firestore {
     }
 
     function isSchoolOwner(schoolId) {
-      return isVerified() &&
-        exists(/databases/$(database)/documents/schools/$(schoolId)) &&
-        get(/databases/$(database)/documents/schools/$(schoolId)).data.ownerId == request.auth.uid;
+      return isVerified() && schoolId == request.auth.uid;
+    }
+
+    function checkStaffSchool(staffDoc, schoolId) {
+      return staffDoc.data.schoolId == schoolId && staffDoc.data.ownerId == schoolId;
+    }
+
+    function checkSeniorStaffSchool(staffDoc, schoolId) {
+      return staffDoc.data.schoolId == schoolId &&
+        staffDoc.data.ownerId == schoolId &&
+        staffDoc.data.role == 'vice_principal';
+    }
+
+    function hasMatchingStaffDoc(emailKey, schoolId) {
+      return exists(/databases/$(database)/documents/staffMembers/$(emailKey)) &&
+        checkStaffSchool(get(/databases/$(database)/documents/staffMembers/$(emailKey)), schoolId);
+    }
+
+    function hasMatchingSeniorStaffDoc(emailKey, schoolId) {
+      return exists(/databases/$(database)/documents/staffMembers/$(emailKey)) &&
+        checkSeniorStaffSchool(get(/databases/$(database)/documents/staffMembers/$(emailKey)), schoolId);
     }
 
     function isSchoolStaff(schoolId) {
       return isVerified() &&
         request.auth.token.email is string &&
-        exists(/databases/$(database)/documents/staffMembers/$(request.auth.token.email.lower())) &&
-        get(/databases/$(database)/documents/staffMembers/$(request.auth.token.email.lower())).data.schoolId == schoolId &&
-        get(/databases/$(database)/documents/staffMembers/$(request.auth.token.email.lower())).data.ownerId == schoolId;
+        hasMatchingStaffDoc(request.auth.token.email.lower(), schoolId);
     }
 
     function isSchoolSeniorStaff(schoolId) {
       return isVerified() &&
         request.auth.token.email is string &&
-        exists(/databases/$(database)/documents/staffMembers/$(request.auth.token.email.lower())) &&
-        get(/databases/$(database)/documents/staffMembers/$(request.auth.token.email.lower())).data.schoolId == schoolId &&
-        get(/databases/$(database)/documents/staffMembers/$(request.auth.token.email.lower())).data.ownerId == schoolId &&
-        get(/databases/$(database)/documents/staffMembers/$(request.auth.token.email.lower())).data.role == 'vice_principal';
+        hasMatchingSeniorStaffDoc(request.auth.token.email.lower(), schoolId);
     }
 
     function hasSchoolAccess(schoolId) {
-      return isSchoolOwner(schoolId) || isSchoolStaff(schoolId) || isAdmin();
+      return isSchoolOwner(schoolId) || isPrimaryAdmin() || isSchoolStaff(schoolId) || isAdmin();
     }
 
     function canDeleteSchoolRecords(schoolId) {
-      return isSchoolOwner(schoolId) || isSchoolSeniorStaff(schoolId) || isAdmin();
+      return isSchoolOwner(schoolId) || isPrimaryAdmin() || isSchoolSeniorStaff(schoolId) || isAdmin();
     }
 
     function isValidDateString(val) {
@@ -564,9 +581,9 @@ service cloud.firestore {
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        (isAdmin() || !('adminPinHash' in existing()) || ('adminPinHash' in incoming())) &&
+        (isPrimaryAdmin() || !('adminPinHash' in existing()) || ('adminPinHash' in incoming()) || isAdmin()) &&
         (
-          isAdmin() ||
+          isPrimaryAdmin() ||
           (
             existing().ownerId == request.auth.uid &&
             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -577,7 +594,8 @@ service cloud.firestore {
           (
             isSchoolStaff(schoolId) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['subjects', 'stageSubjects', 'updatedAt'])
-          )
+          ) ||
+          isAdmin()
         );
 
       allow delete: if isVerified() && isValidId(schoolId) && (existing().ownerId == request.auth.uid || isAdmin());
@@ -607,11 +625,12 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            isAdmin() ||
+            isPrimaryAdmin() ||
             (
               hasSchoolAccess(schoolId) &&
               incoming().diff(existing()).affectedKeys().hasOnly(['name', 'stage', 'stageId', 'homeroomTeacher', 'updatedAt'])
-            )
+            ) ||
+            isAdmin()
           );
 
         allow delete: if isVerified() && isValidId(schoolId) && isValidId(classId) && canDeleteSchoolRecords(schoolId);
@@ -644,13 +663,14 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            isAdmin() ||
+            isPrimaryAdmin() ||
             (
               hasSchoolAccess(schoolId) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'stageId', 'classId', 'className', 'fullName', 'studentCode', 'parentName', 'parentPhone', 'updatedAt'
               ])
-            )
+            ) ||
+            isAdmin()
           );
 
         allow delete: if isVerified() && isValidId(schoolId) && isValidId(studentId) && canDeleteSchoolRecords(schoolId);
@@ -684,13 +704,14 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            isAdmin() ||
+            isPrimaryAdmin() ||
             (
               hasSchoolAccess(schoolId) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'stageId', 'status', 'note', 'notifiedViaWhatsapp', 'notifiedAt', 'studentName', 'classId', 'updatedAt'
               ])
-            )
+            ) ||
+            isAdmin()
           );
 
         allow delete: if isVerified() && isValidId(schoolId) && isValidId(logId) && hasSchoolAccess(schoolId);
@@ -723,13 +744,14 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            isAdmin() ||
+            isPrimaryAdmin() ||
             (
               hasSchoolAccess(schoolId) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'stageId', 'classId', 'subject', 'title', 'score', 'maxScore', 'date', 'teacherNote', 'notifiedViaWhatsapp', 'studentName', 'updatedAt'
               ])
-            )
+            ) ||
+            isAdmin()
           );
 
         allow delete: if isVerified() && isValidId(schoolId) && isValidId(gradeId) && hasSchoolAccess(schoolId);
@@ -759,7 +781,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          isAdmin() ||
+          isPrimaryAdmin() ||
           (
             hasSchoolAccess(existing().schoolId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -769,7 +791,8 @@ service cloud.firestore {
               'averagePercent', 'subjectsCount', 'totalScoreSum', 'totalMaxScoreSum',
               'subjectSummaries', 'latestAlert', 'recentAttendance', 'recentGrades', 'updatedAt'
             ])
-          )
+          ) ||
+          isAdmin()
         );
 
       allow delete: if isVerified() && isValidPassToken(passToken) && canDeleteSchoolRecords(existing().schoolId);
@@ -810,13 +833,14 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            isAdmin() ||
+            isPrimaryAdmin() ||
             (
               (existing().schoolOwnerId == request.auth.uid || isSchoolStaff(existing().schoolOwnerId)) &&
               existing().schoolStatus != 'reviewed' &&
               incoming().schoolStatus == 'reviewed' &&
               incoming().diff(existing()).affectedKeys().hasOnly(['schoolStatus', 'updatedAt'])
-            )
+            ) ||
+            isAdmin()
           );
 
         allow delete: if isVerified() && isValidPassToken(passToken) && isValidId(ackId) && (
@@ -898,14 +922,15 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
-          isAdmin() ||
+          isPrimaryAdmin() ||
           (
             hasSchoolAccess(existing().schoolId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'stageName', 'schoolName', 'academicYear', 'sections',
               'latestBroadcast', 'broadcasts', 'updatedAt'
             ])
-          )
+          ) ||
+          isAdmin()
         );
 
       allow delete: if isVerified() && isValidPassToken(stageToken) && (

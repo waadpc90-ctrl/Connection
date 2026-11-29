@@ -96,7 +96,7 @@ export function FirstVisitInstallGuide({ onNotify }: FirstVisitInstallGuideProps
       if (accepted) {
         markInstallGuideSeen();
         setIsOpen(false);
-        onNotify?.('success', 'تم تثبيت تطبيق «وصال» على جهازك بنجاح.');
+        onNotify?.('success', 'تم تثبيت تطبيق «منصة التجميع» على جهازك بنجاح.');
       }
     } finally {
       setInstalling(false);
@@ -124,7 +124,7 @@ export function FirstVisitInstallGuide({ onNotify }: FirstVisitInstallGuideProps
           <div className="flex items-center gap-3 min-w-0">
             <img
               src="./pwa-192x192.png"
-              alt="شعار وصال"
+              alt="شعار منصة التجميع"
               className="w-11 h-11 rounded-xl border border-emerald-100 shadow-xs shrink-0 bg-emerald-700"
             />
             <div className="min-w-0">
@@ -132,7 +132,7 @@ export function FirstVisitInstallGuide({ onNotify }: FirstVisitInstallGuideProps
                 id="install-guide-title"
                 className="font-display text-base font-bold text-slate-900 leading-snug"
               >
-                تثبيت «وصال» على سطح المكتب
+                تثبيت «منصة التجميع» على سطح المكتب
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 أضف الموقع كتطبيق لفتحه بسرعة واستلام الإشعارات الفورية
@@ -211,7 +211,7 @@ export function FirstVisitInstallGuide({ onNotify }: FirstVisitInstallGuideProps
                   step={2}
                   icon={<MoreVertical className="w-4 h-4 text-emerald-700" />}
                   title="أو من قائمة المتصفح (⋮)"
-                  detail="اختر «تثبيت وصال» أو «حفظ ومشاركة ← تثبيت الصفحة كتطبيق»."
+                  detail="اختر «تثبيت منصة التجميع» أو «حفظ ومشاركة ← تثبيت الصفحة كتطبيق»."
                 />
                 <StepItem
                   step={3}
@@ -234,7 +234,7 @@ export function FirstVisitInstallGuide({ onNotify }: FirstVisitInstallGuideProps
                   step={2}
                   icon={<PlusSquare className="w-4 h-4 text-emerald-700" />}
                   title="اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»"
-                  detail="ستظهر نافذة تأكيد باسم وأيقونة «وصال»."
+                  detail="ستظهر نافذة تأكيد باسم وأيقونة «منصة التجميع»."
                 />
                 <StepItem
                   step={3}
@@ -263,7 +263,7 @@ export function FirstVisitInstallGuide({ onNotify }: FirstVisitInstallGuideProps
                   step={3}
                   icon={<CheckCircle2 className="w-4 h-4 text-emerald-700" />}
                   title="اضغط «إضافة» (Add)"
-                  detail="افتح «وصال» من الشاشة الرئيسية لتفعيل الإشعارات والوصول السريع."
+                  detail="افتح «منصة التجميع» من الشاشة الرئيسية لتفعيل الإشعارات والوصول السريع."
                 />
               </>
             )}

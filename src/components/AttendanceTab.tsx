@@ -136,6 +136,10 @@ export function AttendanceTab({
     batchNotes: Record<string, string>
   ) => {
     if (classStudents.length === 0) return;
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(selectedDate) ? selectedDate : getTodayIso();
+    if (safeDate !== selectedDate) {
+      setSelectedDate(safeDate);
+    }
     setSaving(true);
     try {
       await saveClassAttendanceBatch(
@@ -145,7 +149,7 @@ export function AttendanceTab({
         classStudents,
         attendanceLogs,
         gradeEntries,
-        selectedDate,
+        safeDate,
         batchStatuses,
         batchNotes
       );
@@ -207,20 +211,21 @@ export function AttendanceTab({
                 type="button"
                 disabled={classStudents.length === 0}
                 onClick={() => {
+                  const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(selectedDate) ? selectedDate : getTodayIso();
                   const logsForDate = new Map<string, AttendanceLog>();
                   for (const s of classStudents) {
                     const existing = attendanceLogs.find(
-                      (l) => l.studentId === s.id && l.date === selectedDate && l.classId === selectedClassId
+                      (l) => l.studentId === s.id && l.date === safeDate && l.classId === selectedClassId
                     );
                     logsForDate.set(s.id, {
-                      id: existing?.id || `${s.id}_${selectedDate}`,
+                      id: existing?.id || `${safeDate}_${s.id}`,
                       ownerId: uid,
                       schoolId: school.id,
                       stageId,
                       classId: selectedClassId,
                       studentId: s.id,
                       studentName: s.fullName,
-                      date: selectedDate,
+                      date: safeDate,
                       status: statusMap[s.id] || existing?.status || 'present',
                       note: noteMap[s.id] ?? existing?.note ?? '',
                       notifiedViaWhatsapp: existing?.notifiedViaWhatsapp ?? false,
@@ -229,7 +234,7 @@ export function AttendanceTab({
                   }
                   exportSectionAttendanceCsv({
                     sectionName: `${stageName}_${activeClassroom?.name || 'الشعبة'}`,
-                    date: selectedDate,
+                    date: safeDate,
                     students: classStudents,
                     logsForDate,
                     allLogs: attendanceLogs.filter((l) => l.classId === selectedClassId),

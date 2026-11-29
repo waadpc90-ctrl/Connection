@@ -332,7 +332,7 @@ export async function subscribeDeviceToExternalPush(params: {
     saveLocalSubId(params.scope, params.scopeToken, subId);
 
     await reg
-      .showNotification(params.welcomeTitle || 'تم تفعيل الإشعارات الخارجية — وصال', {
+      .showNotification(params.welcomeTitle || 'تم تفعيل الإشعارات الخارجية — منصة التجميع', {
         body:
           params.welcomeBody ||
           'ستصلك تنبيهات المدرسة فوراً على جهازك حتى عند إغلاق الموقع.',
@@ -353,7 +353,7 @@ export async function subscribeDeviceToExternalPush(params: {
   saveLocalSubId(params.scope, params.scopeToken, LOCAL_OS_SUB_MARKER);
 
   await reg
-    .showNotification(params.welcomeTitle || 'تم تفعيل إشعارات الجهاز — وصال', {
+    .showNotification(params.welcomeTitle || 'تم تفعيل إشعارات الجهاز — منصة التجميع', {
       body: params.welcomeBody || 'ستصلك تنبيهات المدرسة الفورية على جهازك.',
       icon: iconUrl,
       badge: iconUrl,

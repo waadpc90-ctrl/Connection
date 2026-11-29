@@ -40,6 +40,7 @@ interface StudentsQrTabProps {
   classrooms: Classroom[];
   allClassrooms: Classroom[];
   students: Student[];
+  allStudents: Student[];
   canDeleteRecords: boolean;
   onPreviewPass: (passToken: string) => void;
   onNotify: (kind: 'success' | 'error', message: string) => void;
@@ -53,6 +54,7 @@ export function StudentsQrTab({
   classrooms,
   allClassrooms,
   students,
+  allStudents,
   canDeleteRecords,
   onPreviewPass,
   onNotify,
@@ -721,7 +723,7 @@ export function StudentsQrTab({
           uid={uid}
           school={school}
           classrooms={classrooms}
-          existingStudents={students}
+          existingStudents={allStudents}
           initialClassId={filterClassId !== 'all' ? filterClassId : classrooms[0]?.id || ''}
           onClose={() => setShowBulkModal(false)}
           onImported={(classId, count) => {

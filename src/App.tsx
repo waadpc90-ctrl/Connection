@@ -393,7 +393,7 @@ export default function App() {
       return (
         <div className="min-h-screen bg-[#F7F8F7] flex items-center justify-center p-6">
           <div className="text-center">
-            <p className="font-display text-2xl font-bold text-slate-900 mb-2">وصال</p>
+            <p className="font-display text-2xl font-bold text-slate-900 mb-2">منصة التجميع</p>
             <p className="text-sm text-slate-500">جاري التحميل...</p>
           </div>
         </div>

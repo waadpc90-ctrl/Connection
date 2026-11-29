@@ -1,6 +1,6 @@
 /* Wisaal Service Worker — External Web Push Notifications & Full Offline App Shell */
 
-const CACHE_NAME = 'wisaal-shell-v3';
+const CACHE_NAME = 'wisaal-shell-v4';
 const RELATIVE_SHELL_ASSETS = [
   './',
   'index.html',
@@ -107,7 +107,7 @@ self.addEventListener('fetch', (event) => {
 // Receive real external Web Push payloads even when the browser/app is closed
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'إشعار جديد من المدرسة — وصال',
+    title: 'إشعار جديد من المدرسة — منصة التجميع',
     body: 'اضغط للاطلاع على آخر تحديثات المدرسة.',
     url: './',
     tag: 'wisaal-alert',
