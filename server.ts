@@ -840,6 +840,16 @@ async function startServer() {
     res.json({ sent, failed, expiredEndpoints });
   });
 
+  // Always serve PWA manifest & service worker fresh so app name/icon updates propagate immediately
+  app.use((req, res, next) => {
+    if (req.path.endsWith('/manifest.webmanifest') || req.path.endsWith('/sw.js')) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
+    next();
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

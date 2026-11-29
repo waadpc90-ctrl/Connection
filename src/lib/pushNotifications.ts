@@ -142,10 +142,11 @@ export async function registerWisaalServiceWorker(): Promise<ServiceWorkerRegist
   if (!('serviceWorker' in navigator)) {
     throw new Error('المتصفح لا يدعم خدمة الإشعارات.');
   }
-  const existing = await navigator.serviceWorker.getRegistration('./');
-  if (!existing) {
-    await navigator.serviceWorker.register('./sw.js', { scope: './' });
-  }
+  const reg = await navigator.serviceWorker.register('./sw.js', {
+    scope: './',
+    updateViaCache: 'none',
+  });
+  void reg.update().catch(() => undefined);
   return navigator.serviceWorker.ready;
 }
 
@@ -173,7 +174,7 @@ export async function showSystemNotificationViaSW(
   tag?: string
 ): Promise<void> {
   if (!isExternalPushSupported() || Notification.permission !== 'granted') return;
-  const iconUrl = getScopedAssetUrl('./pwa-192x192.png');
+  const iconUrl = getScopedAssetUrl('./pwa-192x192.png?v=6');
   const safeTarget = relativeUrl.startsWith('./') || relativeUrl.startsWith('/') ? relativeUrl : './';
   try {
     const reg = await registerWisaalServiceWorker();
@@ -244,7 +245,7 @@ export async function subscribeDeviceToExternalPush(params: {
     params.scope === 'stage'
       ? `./?stage=${encodeURIComponent(params.scopeToken)}`
       : `./?pass=${encodeURIComponent(params.scopeToken)}`;
-  const iconUrl = getScopedAssetUrl('./pwa-192x192.png');
+  const iconUrl = getScopedAssetUrl('./pwa-192x192.png?v=6');
 
   // Try full background Web Push (VAPID) if backend push server is reachable
   let vapid: VapidKeyInfo | null = null;

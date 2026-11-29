@@ -123,9 +123,10 @@ export function FirstVisitInstallGuide({ onNotify }: FirstVisitInstallGuideProps
         <div className="px-5 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <img
-              src="./pwa-192x192.png"
+              src="./pwa-192x192.png?v=6"
               alt="شعار منصة التجميع"
-              className="w-11 h-11 rounded-xl border border-emerald-100 shadow-xs shrink-0 bg-emerald-700"
+              referrerPolicy="no-referrer"
+              className="w-11 h-11 rounded-xl border border-emerald-900/15 shadow-sm shrink-0 bg-[#01483A] object-cover"
             />
             <div className="min-w-0">
               <h2

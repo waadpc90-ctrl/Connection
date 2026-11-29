@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   Copy,
   ExternalLink,
-  GraduationCap,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -526,9 +525,12 @@ export function SchoolDashboard({
       <aside className="no-print hidden lg:flex lg:flex-col w-[256px] shrink-0 bg-white border-l border-slate-200/80 sticky top-0 h-screen shadow-[0_0_24px_rgba(15,23,42,0.02)]">
         <div className="h-16 px-5 border-b border-slate-200/75 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-emerald-800 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <GraduationCap className="w-4 h-4" />
-            </div>
+            <img
+              src="./pwa-192x192.png?v=6"
+              alt="شعار منصة التجميع"
+              referrerPolicy="no-referrer"
+              className="w-8 h-8 rounded-xl shrink-0 shadow-xs object-cover border border-emerald-900/15"
+            />
             <span className="font-display text-lg font-bold text-slate-900 whitespace-nowrap tracking-tight">
               منصة التجميع
             </span>
@@ -676,9 +678,12 @@ export function SchoolDashboard({
             >
               <div className="h-14 px-5 border-b border-slate-200/75 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-800 text-white flex items-center justify-center shrink-0">
-                    <GraduationCap className="w-4 h-4" />
-                  </div>
+                  <img
+                    src="./pwa-192x192.png?v=6"
+                    alt="شعار منصة التجميع"
+                    referrerPolicy="no-referrer"
+                    className="w-7 h-7 rounded-lg shrink-0 object-cover border border-emerald-900/15"
+                  />
                   <span className="font-display text-base font-bold text-slate-900">منصة التجميع</span>
                 </div>
                 <button

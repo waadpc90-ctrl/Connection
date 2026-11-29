@@ -1,14 +1,13 @@
 /* Wisaal Service Worker — External Web Push Notifications & Full Offline App Shell */
 
-const CACHE_NAME = 'wisaal-shell-v4';
+const CACHE_NAME = 'tajmee-shell-v6';
 const RELATIVE_SHELL_ASSETS = [
   './',
   'index.html',
-  'manifest.webmanifest',
-  'icon.svg',
-  'pwa-192x192.png',
-  'pwa-512x512.png',
-  'apple-touch-icon.png',
+  'icon.svg?v=6',
+  'pwa-192x192.png?v=6',
+  'pwa-512x512.png?v=6',
+  'apple-touch-icon.png?v=6',
 ];
 
 function getScopeBase() {
@@ -80,10 +79,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static same-origin assets (Vite bundles, icons, CSS, fonts, manifest): Stale-while-revalidate
+  // Manifest and PWA brand icons: Network-first so app name/icon updates apply immediately on install
+  const isManifestOrBrandIcon =
+    url.pathname.endsWith('manifest.webmanifest') ||
+    /(?:pwa-192x192|pwa-512x512|pwa-maskable-512x512|apple-touch-icon)\.png$/i.test(url.pathname) ||
+    url.pathname.endsWith('/icon.svg');
+
+  if (isManifestOrBrandIcon) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Static same-origin assets (Vite bundles, CSS, fonts): Stale-while-revalidate
   const isCacheableStatic =
     url.pathname.includes('/assets/') ||
-    /\.(?:js|mjs|css|png|jpg|jpeg|webp|svg|ico|woff2?|webmanifest)$/i.test(url.pathname);
+    /\.(?:js|mjs|css|png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname);
 
   if (isCacheableStatic) {
     event.respondWith(
@@ -134,7 +154,7 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const iconUrl = resolveInScope('pwa-192x192.png');
+  const iconUrl = resolveInScope('pwa-192x192.png?v=6');
   const options = {
     body: payload.body,
     icon: iconUrl,

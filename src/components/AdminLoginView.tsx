@@ -1,4 +1,4 @@
-import { ArrowRight, GraduationCap, LogIn } from 'lucide-react';
+import { ArrowRight, LogIn } from 'lucide-react';
 
 interface AdminLoginViewProps {
   onSignIn: () => void;
@@ -17,7 +17,15 @@ export function AdminLoginView({
     <div className="min-h-screen bg-[#F7F8F7] text-slate-900 flex flex-col">
       <header className="bg-white/95 border-b border-slate-200/80">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <span className="font-display text-lg font-bold text-slate-900">منصة التجميع</span>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="./pwa-192x192.png?v=6"
+              alt="شعار منصة التجميع"
+              referrerPolicy="no-referrer"
+              className="w-7 h-7 rounded-lg shrink-0 object-cover border border-emerald-900/15"
+            />
+            <span className="font-display text-lg font-bold text-slate-900">منصة التجميع</span>
+          </div>
 
           <button
             type="button"
@@ -33,9 +41,12 @@ export function AdminLoginView({
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-sm bg-white border border-slate-200/80 rounded-xl p-6 sm:p-8 space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-700 flex items-center justify-center mx-auto">
-              <GraduationCap className="w-6 h-6" />
-            </div>
+            <img
+              src="./pwa-192x192.png?v=6"
+              alt="شعار منصة التجميع"
+              referrerPolicy="no-referrer"
+              className="w-14 h-14 rounded-2xl mx-auto shadow-sm object-cover border border-emerald-900/15"
+            />
             <h1 className="font-display text-xl font-bold text-slate-900">بوابة الإدارة</h1>
             <p className="text-xs text-slate-500">تسجيل الدخول لإدارة الغياب والدرجات والإشعارات</p>
           </div>

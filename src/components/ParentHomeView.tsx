@@ -3,7 +3,6 @@ import { doc, getDoc } from 'firebase/firestore';
 import {
   ArrowLeft,
   BellRing,
-  GraduationCap,
   QrCode,
   ShieldCheck,
   UserRound,
@@ -146,9 +145,12 @@ export function ParentHomeView({
       <header className="sticky top-0 z-20 bg-white/88 backdrop-blur-md border-b border-slate-200/75">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-emerald-800 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <GraduationCap className="w-4 h-4" />
-            </div>
+            <img
+              src="./pwa-192x192.png?v=6"
+              alt="شعار منصة التجميع"
+              referrerPolicy="no-referrer"
+              className="w-8 h-8 rounded-xl shrink-0 shadow-xs object-cover border border-emerald-900/15"
+            />
             <span className="font-display text-base font-bold text-slate-900 truncate">
               {directory?.schoolName || 'منصة التجميع'}
             </span>

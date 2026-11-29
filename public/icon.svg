@@ -1,9 +1,57 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#047857" />
-  <rect x="44" y="44" width="424" height="424" rx="84" fill="none" stroke="#34d399" stroke-opacity="0.32" stroke-width="8" />
-  <g fill="#ffffff">
-    <!-- Clean geometric bell & scholar crest -->
-    <path d="M256 120c-12 0-22 10-22 22v8c-52 10-86 55-86 112v62l-26 26c-8 8-2 22 10 22h248c12 0 18-14 10-22l-26-26v-62c0-57-34-102-86-112v-8c0-12-10-22-22-22z" />
-    <path d="M218 390c6 22 21 36 38 36s32-14 38-36h-76z" fill="#a7f3d0" />
-  </g>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#0B6E5C" />
+      <stop offset="55%" stop-color="#044B3E" />
+      <stop offset="100%" stop-color="#012E26" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="55%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+    <linearGradient id="layerTopL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <linearGradient id="layerTopR" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2DD4BF" />
+      <stop offset="100%" stop-color="#14B8A6" />
+    </linearGradient>
+    <linearGradient id="layerMidR" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#0D9488" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FDE047" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="108" fill="url(#bg)" />
+
+  <!-- Radiant golden apex beacon -->
+  <circle cx="256" cy="84" r="34" fill="url(#glow)" />
+  <circle cx="256" cy="84" r="11" fill="#FBBF24" />
+
+  <!-- Bottom stacked aggregation chevron -->
+  <polygon points="104,334 256,422 256,386 138,314" fill="#0F766E" />
+  <polygon points="408,334 256,422 256,386 374,314" fill="#0B5F58" />
+
+  <!-- Middle stacked aggregation chevron -->
+  <polygon points="104,284 256,372 256,336 138,264" fill="#10B981" />
+  <polygon points="408,284 256,372 256,336 374,264" fill="url(#layerMidR)" />
+
+  <!-- Upper open-book / convergence cradle -->
+  <polygon points="104,234 152,206 184,226 154,244 256,304 256,330 104,242" fill="url(#layerTopL)" />
+  <polygon points="408,234 360,206 328,226 358,244 256,304 256,330 408,242" fill="url(#layerTopR)" />
+
+  <!-- Central Diamond Scholar Crest (Gold + Pearl White) -->
+  <polygon points="249,112 192,188 220,188 249,146" fill="url(#gold)" />
+  <polygon points="249,274 192,198 220,198 249,240" fill="#F59E0B" />
+  <polygon points="263,112 320,188 292,188 263,146" fill="#FFFFFF" />
+  <polygon points="263,274 320,198 292,198 263,240" fill="#E2E8F0" />
+
+  <!-- Inner Golden Core -->
+  <polygon points="256,154 228,193 256,232 284,193" fill="url(#gold)" />
 </svg>
