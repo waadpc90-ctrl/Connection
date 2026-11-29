@@ -44,8 +44,27 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.parent-view-only {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.parent-view-only input,
+.parent-view-only textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.parent-view-only img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
 @media print {
-  .no-print {
+  .no-print,
+  .parent-view-only {
     display: none !important;
   }
   .print-only {

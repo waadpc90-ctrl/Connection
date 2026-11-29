@@ -8,6 +8,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
+import { useViewOnlyProtection } from '../hooks/useViewOnlyProtection';
 import { db } from '../lib/firebase';
 import { getSavedChildren, removeSavedChildPass, SavedChildPass } from '../lib/parentStorage';
 import {
@@ -68,6 +69,8 @@ export function ParentHomeView({
   const [savedChildren, setSavedChildren] = useState<SavedChildPass[]>([]);
   const [passInput, setPassInput] = useState<string>('');
   const [checkingPass, setCheckingPass] = useState<boolean>(false);
+
+  useViewOnlyProtection(true);
 
   useEffect(() => {
     setSavedChildren(getSavedChildren());
@@ -141,7 +144,7 @@ export function ParentHomeView({
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6F5] text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-[#F4F6F5] text-slate-900 flex flex-col parent-view-only">
       <header className="sticky top-0 z-20 bg-white/88 backdrop-blur-md border-b border-slate-200/75">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">

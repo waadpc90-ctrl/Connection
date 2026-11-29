@@ -15,6 +15,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { useViewOnlyProtection } from '../hooks/useViewOnlyProtection';
 import { clearLockedStageToken } from '../lib/adminSecurity';
 import { db } from '../lib/firebase';
 import {
@@ -138,6 +139,8 @@ export function StagePortalView({
   const lastSeenBroadcastIdRef = useRef<string | null>(null);
   const soundEnabledRef = useRef<boolean>(soundEnabled);
   const storageKeyPrefix = stageToken || demoPortal?.stageToken || 'demo';
+
+  useViewOnlyProtection(true);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -366,7 +369,7 @@ export function StagePortalView({
   );
 
   return (
-    <div className="min-h-screen bg-[#F4F6F5] text-slate-900 pb-14">
+    <div className="min-h-screen bg-[#F4F6F5] text-slate-900 pb-14 parent-view-only">
       <header className="sticky top-0 z-20 bg-white/88 backdrop-blur-md border-b border-slate-200/75">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -420,6 +423,7 @@ export function StagePortalView({
                     mediaId={freshBroadcast.imageMediaId}
                     caption={freshBroadcast.imageCaption}
                     darkSurface
+                    viewOnly
                   />
                 )}
               </div>
@@ -642,6 +646,7 @@ export function StagePortalView({
                         scopeToken={portal.stageToken}
                         mediaId={item.imageMediaId}
                         caption={item.imageCaption}
+                        viewOnly
                       />
                     )}
                   </article>

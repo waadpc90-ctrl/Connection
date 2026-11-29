@@ -10,6 +10,8 @@ interface MediaAttachmentPreviewProps {
   mediaId: string;
   caption?: string;
   darkSurface?: boolean;
+  /** View-only mode for parents: hides download action and blocks right-click/long-press/drag image saving */
+  viewOnly?: boolean;
   /** Optional preloaded data URL (used in demo previews without Firestore fetch) */
   inlineDataUrl?: string;
 }
@@ -30,6 +32,7 @@ export function MediaAttachmentPreview({
   mediaId,
   caption,
   darkSurface = false,
+  viewOnly = false,
   inlineDataUrl,
 }: MediaAttachmentPreviewProps) {
   const cacheKey = `${scope}:${scopeToken}:${mediaId}`;
@@ -145,6 +148,7 @@ export function MediaAttachmentPreview({
         <button
           type="button"
           onClick={() => setLightboxOpen(true)}
+          onContextMenu={viewOnly ? (e) => e.preventDefault() : undefined}
           className={`group relative block w-full overflow-hidden rounded-xl border text-right transition-colors ${
             darkSurface
               ? 'border-white/20 bg-black/20 hover:border-white/40'
@@ -154,11 +158,23 @@ export function MediaAttachmentPreview({
           <img
             src={dataUrl}
             alt={displayCaption || 'صورة مرفقة من المدرسة'}
-            className="w-full max-h-64 object-cover"
+            draggable={!viewOnly}
+            onDragStart={viewOnly ? (e) => e.preventDefault() : undefined}
+            onContextMenu={viewOnly ? (e) => e.preventDefault() : undefined}
+            className={`w-full max-h-64 object-cover ${
+              viewOnly ? 'pointer-events-none select-none' : ''
+            }`}
           />
-          <div className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-[11px] font-medium backdrop-blur-xs">
+          {viewOnly && (
+            <div
+              className="absolute inset-0 z-10"
+              aria-hidden="true"
+              onContextMenu={(e) => e.preventDefault()}
+            />
+          )}
+          <div className="absolute bottom-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-[11px] font-medium backdrop-blur-xs">
             <ZoomIn className="w-3.5 h-3.5" />
-            <span>تكبير الصورة</span>
+            <span>تكبير للعرض</span>
           </div>
         </button>
 
@@ -176,8 +192,11 @@ export function MediaAttachmentPreview({
       {/* Full-Screen Lightbox Viewer */}
       {lightboxOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex flex-col items-center justify-center p-4 sm:p-8"
+          className={`fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex flex-col items-center justify-center p-4 sm:p-8 ${
+            viewOnly ? 'parent-view-only' : ''
+          }`}
           onClick={() => setLightboxOpen(false)}
+          onContextMenu={viewOnly ? (e) => e.preventDefault() : undefined}
           role="dialog"
           aria-modal="true"
           aria-label="عرض الصورة المرفقة"
@@ -190,14 +209,16 @@ export function MediaAttachmentPreview({
               {displayCaption || 'صورة مرفقة من إدارة المدرسة'}
             </p>
             <div className="flex items-center gap-2 shrink-0">
-              <a
-                href={dataUrl}
-                download={`wisaal-attachment-${mediaId}.jpg`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>تحميل الصورة</span>
-              </a>
+              {!viewOnly && (
+                <a
+                  href={dataUrl}
+                  download={`tajmee-attachment-${mediaId}.jpg`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-900 bg-white hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>تحميل الصورة</span>
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => setLightboxOpen(false)}
@@ -210,14 +231,27 @@ export function MediaAttachmentPreview({
           </div>
 
           <div
-            className="max-w-4xl max-h-[82vh] overflow-auto rounded-xl border border-white/15 bg-black/40 p-1"
+            className="relative max-w-4xl max-h-[82vh] overflow-auto rounded-xl border border-white/15 bg-black/40 p-1"
             onClick={(e) => e.stopPropagation()}
+            onContextMenu={viewOnly ? (e) => e.preventDefault() : undefined}
           >
             <img
               src={dataUrl}
               alt={displayCaption || 'صورة مرفقة من المدرسة'}
-              className="max-w-full max-h-[78vh] w-auto h-auto mx-auto rounded-lg object-contain"
+              draggable={!viewOnly}
+              onDragStart={viewOnly ? (e) => e.preventDefault() : undefined}
+              onContextMenu={viewOnly ? (e) => e.preventDefault() : undefined}
+              className={`max-w-full max-h-[78vh] w-auto h-auto mx-auto rounded-lg object-contain ${
+                viewOnly ? 'pointer-events-none select-none' : ''
+              }`}
             />
+            {viewOnly && (
+              <div
+                className="absolute inset-0 z-10"
+                aria-hidden="true"
+                onContextMenu={(e) => e.preventDefault()}
+              />
+            )}
           </div>
         </div>
       )}

@@ -9,6 +9,7 @@ import {
   Printer,
   ShieldAlert,
 } from 'lucide-react';
+import { useViewOnlyProtection } from '../hooks/useViewOnlyProtection';
 import { db } from '../lib/firebase';
 import { saveChildPass } from '../lib/parentStorage';
 import { showSystemNotificationViaSW } from '../lib/pushNotifications';
@@ -45,6 +46,9 @@ export function ParentPassView({
   const [notFound, setNotFound] = useState<boolean>(false);
 
   const lastSeenAlertIdRef = useRef<string | null>(null);
+  const isParentViewOnly = !isAdminPreview;
+
+  useViewOnlyProtection(isParentViewOnly);
 
   useEffect(() => {
     if (demoPass) {
@@ -160,7 +164,11 @@ export function ParentPassView({
   const overallRating = classifyPercentage(passData.averagePercent);
 
   return (
-    <div className="min-h-screen bg-[#F7F8F7] text-slate-900 pb-14">
+    <div
+      className={`min-h-screen bg-[#F7F8F7] text-slate-900 pb-14 ${
+        isParentViewOnly ? 'parent-view-only' : ''
+      }`}
+    >
       <header className="no-print sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-200/80">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -181,14 +189,16 @@ export function ParentPassView({
 
           <div className="flex items-center gap-2 shrink-0">
             <PWAInstallButton compact />
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>طباعة</span>
-            </button>
+            {isAdminPreview && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>طباعة</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -223,6 +233,7 @@ export function ParentPassView({
                     mediaId={passData.latestAlert.imageMediaId}
                     caption={passData.latestAlert.imageCaption}
                     darkSurface
+                    viewOnly={isParentViewOnly}
                   />
                 )}
             </div>
