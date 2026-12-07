@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   Copy,
   ExternalLink,
+  Globe,
   ImageOff,
   ImagePlus,
   Megaphone,
@@ -26,6 +27,7 @@ import {
   removeDirectStudentAlertImage,
   removeStageBroadcastImage,
   sendDirectStudentMessage,
+  sendSchoolWideBroadcast,
   sendStageCollectiveBroadcast,
 } from '../lib/wisaalService';
 import {
@@ -77,6 +79,52 @@ const BROADCAST_KINDS: { value: StageBroadcastKind; label: string }[] = [
   { value: 'attendance', label: 'غياب' },
 ];
 
+interface QuickBroadcastTemplate {
+  id: string;
+  label: string;
+  kind: StageBroadcastKind;
+  title: string;
+  body: string;
+}
+
+const QUICK_BROADCAST_TEMPLATES: QuickBroadcastTemplate[] = [
+  {
+    id: 'meeting',
+    label: 'اجتماع أولياء الأمور',
+    kind: 'announcement',
+    title: 'دعوة اجتماع مجلس الآباء والمدرسين',
+    body: 'نود إعلام أولياء الأمور الكرام بعقد اجتماع عام في المدرسة لمناقشة المستوى العلمي وسلوك الطلبة.\nالموعد: يوم (....) الساعة (....).\nحضوركم مهم لدعم مسيرة أبنائنا الطلبة.',
+  },
+  {
+    id: 'holiday',
+    label: 'تبليغ عطلة رسمية',
+    kind: 'urgent',
+    title: 'تبليغ عطلة رسمية',
+    body: 'تعلن إدارة المدرسة عن تعطيل الدوام الرسمي يوم (....) الموافق (....) بمناسبة (....)، على أن يُستأنف الدوام الاعتيادي في اليوم التالي.',
+  },
+  {
+    id: 'schedule',
+    label: 'موعد الدوام',
+    kind: 'announcement',
+    title: 'تعميم حول مواعيد الدوام المدرسي',
+    body: 'نُعلم أولياء الأمور الكرام بأن موعد بدء الدوام المدرسي سيكون في الساعة (....) والانصراف في الساعة (....)، نرجو الالتزام بالحضور المبكر.',
+  },
+  {
+    id: 'exams',
+    label: 'تنبيه امتحانات',
+    kind: 'urgent',
+    title: 'تنبيه هام بشأن الامتحانات',
+    body: 'نرجو من أولياء الأمور الكرام متابعة استعداد أبنائنا الطلبة للامتحانات القادمة وفق الجدول المعلن، مع التأكيد على الحضور قبل الموعد المحدد.',
+  },
+  {
+    id: 'general',
+    label: 'تعميم عام',
+    kind: 'announcement',
+    title: 'تعميم إداري هام لجميع الطلبة',
+    body: 'تُعلم إدارة المدرسة أولياء الأمور والطلبة الأعزاء في جميع المراحل والشعب بالتوجيه التالي:\n',
+  },
+];
+
 function formatTime(iso: string): string {
   if (!iso) return '';
   const datePart = iso.slice(0, 10);
@@ -124,7 +172,7 @@ export function StageBroadcastsTab({
   const activeStageToken = stageTokens?.[activeStageId] || '';
 
   useEffect(() => {
-    setTargetValue('all');
+    setTargetValue((prev) => (prev === 'all_school' ? 'all_school' : 'all'));
   }, [activeStageId]);
 
   useEffect(() => {
@@ -181,6 +229,7 @@ export function StageBroadcastsTab({
     return out;
   }, [allClassrooms, allStudents, classStageLookup]);
 
+  const isSchoolWideTarget = targetValue === 'all_school';
   const isPrivateTarget = targetValue.startsWith('stu:');
   const selectedStudent = useMemo(() => {
     if (!isPrivateTarget) return null;
@@ -191,6 +240,13 @@ export function StageBroadcastsTab({
     if (targetValue.startsWith('cls:')) return targetValue.slice(4);
     return 'all';
   }, [targetValue]);
+
+  const handleApplyTemplate = (tpl: QuickBroadcastTemplate) => {
+    setTargetValue('all_school');
+    setKind(tpl.kind);
+    setTitle(tpl.title);
+    setBody(tpl.body);
+  };
 
   const handleCopyStageUrl = async (sid: StageId) => {
     const token = stageTokens?.[sid];
@@ -272,6 +328,27 @@ export function StageBroadcastsTab({
               ? ' (نُشر على البطاقة؛ خادم الإشعار الخارجي غير متصل)'
               : '';
         onNotify('success', `تم الإرسال إلى ${selectedStudent.fullName}${pushNote}.`);
+      } else if (isSchoolWideTarget) {
+        const result = await sendSchoolWideBroadcast(uid, school, allClassrooms, allStudents, {
+          kind,
+          title,
+          body,
+          imageDataUrl: attachedImage?.dataUrl,
+          imageCaption,
+        });
+        setTitle('');
+        setBody('');
+        handleClearAttachedImage();
+        const pushNote =
+          result.externalPushSent > 0
+            ? ` · ${result.externalPushSent} إشعار خارجي`
+            : result.externalPushAttempted > 0 && !result.externalPushServerReachable
+              ? ' (نُشر على جميع البوابات؛ خادم الإشعار الخارجي غير متصل)'
+              : '';
+        onNotify(
+          'success',
+          `تم تعميم الإشعار لجميع المراحل (${result.affectedStagesCount}) والشعب (${result.affectedSectionsCount}) ووصل إلى ${result.affectedStudentsCount} طالب${pushNote}.`
+        );
       } else {
         const result = await sendStageCollectiveBroadcast(
           uid,
@@ -456,9 +533,16 @@ export function StageBroadcastsTab({
       {/* Composer */}
       <section className="bg-white border border-slate-200/80 rounded-xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <h2 className="font-display text-base font-bold text-slate-900">
-            إشعار جديد · {activeStageName}
-          </h2>
+          <div className="flex items-center gap-2 min-w-0">
+            {isSchoolWideTarget && (
+              <Globe className="w-4 h-4 text-emerald-700 shrink-0" />
+            )}
+            <h2 className="font-display text-base font-bold text-slate-900 truncate">
+              {isSchoolWideTarget
+                ? 'تعميم عام · جميع مراحل وشعب المدرسة'
+                : `إشعار جديد · ${activeStageName}`}
+            </h2>
+          </div>
           <div className="flex items-center gap-3 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
               <Smartphone className="w-3.5 h-3.5 text-emerald-700" />
@@ -483,9 +567,18 @@ export function StageBroadcastsTab({
               value={targetValue}
               onChange={(e) => setTargetValue(e.target.value)}
               aria-label="جهة الاستلام"
-              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-700"
+              className={`w-full px-3.5 py-2 text-sm bg-white border rounded-lg focus:outline-none focus:border-emerald-700 ${
+                isSchoolWideTarget
+                  ? 'border-emerald-600 ring-1 ring-emerald-600/20 font-semibold text-emerald-950'
+                  : 'border-slate-200'
+              }`}
             >
-              <optgroup label="إشعار جماعي">
+              <optgroup label="تعميم عام لكل المدرسة">
+                <option value="all_school">
+                  جميع مراحل وشعب المدرسة ({allStudents.length} طالب · {allClassrooms.length} شعبة)
+                </option>
+              </optgroup>
+              <optgroup label={`إشعار جماعي · ${activeStageName}`}>
                 <option value="all">
                   جميع شعب {activeStageName} ({stageStudents.length})
                 </option>
@@ -525,6 +618,29 @@ export function StageBroadcastsTab({
               ))}
             </div>
           </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-medium text-slate-500 ml-1">قوالب سريعة:</span>
+            {QUICK_BROADCAST_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => handleApplyTemplate(tpl)}
+                className="px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-slate-50 hover:bg-emerald-50 hover:text-emerald-900 border border-slate-200/90 hover:border-emerald-300 rounded-md transition-colors whitespace-nowrap"
+              >
+                {tpl.label}
+              </button>
+            ))}
+          </div>
+
+          {isSchoolWideTarget && (
+            <div className="px-3.5 py-2.5 rounded-lg bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-950 flex items-center gap-2">
+              <Globe className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>
+                سيُرسل هذا التعميم دفعة واحدة إلى جميع مراحل وشعب المدرسة ({allClassrooms.length} شعبة · {allStudents.length} طالب).
+              </span>
+            </div>
+          )}
 
           <input
             type="text"
@@ -605,7 +721,13 @@ export function StageBroadcastsTab({
             >
               <Send className="w-3.5 h-3.5" />
               <span>
-                {sending ? 'جاري الإرسال...' : isPrivateTarget ? 'إرسال خاص' : 'إرسال الإشعار'}
+                {sending
+                  ? 'جاري الإرسال...'
+                  : isSchoolWideTarget
+                    ? 'تعميم لكل الشعب والمراحل'
+                    : isPrivateTarget
+                      ? 'إرسال خاص'
+                      : 'إرسال الإشعار'}
               </span>
             </button>
           </div>

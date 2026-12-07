@@ -21,6 +21,7 @@ import {
 } from '../types/wisaal';
 import { ExternalPushBanner } from './ExternalPushBanner';
 import { MediaAttachmentPreview } from './MediaAttachmentPreview';
+import { ParentPrivacyGuard } from './ParentPrivacyGuard';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface ParentPassViewProps {
@@ -48,7 +49,7 @@ export function ParentPassView({
   const lastSeenAlertIdRef = useRef<string | null>(null);
   const isParentViewOnly = !isAdminPreview;
 
-  useViewOnlyProtection(isParentViewOnly);
+  const { shieldActive, shieldReason, dismissShield } = useViewOnlyProtection(isParentViewOnly);
 
   useEffect(() => {
     if (demoPass) {
@@ -169,6 +170,13 @@ export function ParentPassView({
         isParentViewOnly ? 'parent-view-only' : ''
       }`}
     >
+      <ParentPrivacyGuard
+        enabled={isParentViewOnly}
+        shieldActive={shieldActive}
+        shieldReason={shieldReason}
+        onDismiss={dismissShield}
+        watermarkLabel={`${passData.studentDisplayName} · ${passData.studentCode}`}
+      />
       <header className="no-print sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-200/80">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">

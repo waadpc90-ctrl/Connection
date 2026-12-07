@@ -519,6 +519,7 @@ export async function sendStageCollectiveBroadcast(
     title: string;
     body: string;
     targetClassId: string; // 'all' or classroom.id
+    customTargetSectionName?: string;
     subject?: string;
     imageDataUrl?: string;
     imageCaption?: string;
@@ -546,7 +547,10 @@ export async function sendStageCollectiveBroadcast(
   const targetClassId = targetClass ? targetClass.id : 'all';
   const targetSectionName = targetClass
     ? sanitizeText(targetClass.name, FIELD_LIMITS.className)
-    : `جميع شعب ${stageNames[stageId]}`;
+    : sanitizeText(
+        payload.customTargetSectionName || `جميع شعب ${stageNames[stageId]}`,
+        FIELD_LIMITS.className
+      );
 
   const sections = buildStageSectionsList(stageId, stageClassrooms, stageStudents);
   const portalRef = doc(db, 'stagePortals', stageToken);
@@ -704,6 +708,65 @@ export async function sendStageCollectiveBroadcast(
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `stagePortals/${stageToken}`);
   }
+}
+
+export async function sendSchoolWideBroadcast(
+  uid: string,
+  school: School,
+  allClassrooms: Classroom[],
+  allStudents: Student[],
+  payload: {
+    kind: StageBroadcastKind;
+    title: string;
+    body: string;
+    subject?: string;
+    imageDataUrl?: string;
+    imageCaption?: string;
+  }
+): Promise<{
+  affectedStagesCount: number;
+  affectedSectionsCount: number;
+  affectedStudentsCount: number;
+  externalPushSent: number;
+  externalPushAttempted: number;
+  externalPushServerReachable: boolean;
+}> {
+  const classStageLookup = new Map(allClassrooms.map((c) => [c.id, resolveClassroomStageId(c)]));
+  let affectedStagesCount = 0;
+  let affectedSectionsCount = 0;
+  let affectedStudentsCount = 0;
+  let externalPushSent = 0;
+  let externalPushAttempted = 0;
+  let externalPushServerReachable = false;
+
+  for (const sid of STAGE_IDS) {
+    const sidClassrooms = allClassrooms.filter((c) => resolveClassroomStageId(c) === sid);
+    const sidStudents = allStudents.filter(
+      (s) => resolveRecordStageId(s.stageId, s.classId, classStageLookup) === sid
+    );
+    const res = await sendStageCollectiveBroadcast(uid, school, sid, sidClassrooms, sidStudents, {
+      ...payload,
+      targetClassId: 'all',
+      customTargetSectionName: 'تعميم عام · جميع مراحل وشعب المدرسة',
+    });
+    affectedStagesCount += 1;
+    affectedSectionsCount += res.affectedSectionsCount;
+    affectedStudentsCount += res.affectedStudentsCount;
+    externalPushSent += res.externalPushSent;
+    externalPushAttempted += res.externalPushAttempted;
+    if (res.externalPushServerReachable) {
+      externalPushServerReachable = true;
+    }
+  }
+
+  return {
+    affectedStagesCount,
+    affectedSectionsCount,
+    affectedStudentsCount,
+    externalPushSent,
+    externalPushAttempted,
+    externalPushServerReachable,
+  };
 }
 
 export async function sendDirectStudentMessage(

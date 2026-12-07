@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { Download, ImageIcon, X, ZoomIn } from 'lucide-react';
 import { db } from '../lib/firebase';
@@ -10,7 +10,7 @@ interface MediaAttachmentPreviewProps {
   mediaId: string;
   caption?: string;
   darkSurface?: boolean;
-  /** View-only mode for parents: hides download action and blocks right-click/long-press/drag image saving */
+  /** View-only mode for parents: renders via watermarked canvas with no download or saveable <img> */
   viewOnly?: boolean;
   /** Optional preloaded data URL (used in demo previews without Firestore fetch) */
   inlineDataUrl?: string;
@@ -24,6 +24,78 @@ export function evictMediaFromCache(
   mediaId: string
 ): void {
   mediaCache.delete(`${scope}:${scopeToken}:${mediaId}`);
+}
+
+/**
+ * Renders an image onto a non-saveable canvas with subtle embedded view-only watermarks.
+ * Prevents mobile browsers from showing "Save Image" on long-press and discourages screen captures.
+ */
+function ProtectedImageCanvas({
+  dataUrl,
+  className,
+}: {
+  dataUrl: string;
+  className?: string;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !dataUrl) return;
+    let active = true;
+
+    const img = new Image();
+    img.onload = () => {
+      if (!active) return;
+      const w = img.naturalWidth || img.width || 600;
+      const h = img.naturalHeight || img.height || 400;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+
+      // Subtle repeating diagonal watermark baked directly into rendered pixels
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(-Math.PI / 7);
+      const fontSize = Math.max(14, Math.round(Math.min(w, h) * 0.042));
+      ctx.font = `600 ${fontSize}px "IBM Plex Sans Arabic", sans-serif`;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
+      ctx.lineWidth = Math.max(1, fontSize * 0.06);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const stamp = 'منصة التجميع · للعرض فقط';
+      const stepY = Math.max(90, fontSize * 4.2);
+      const stepX = Math.max(240, fontSize * 11);
+      for (let y = -h; y <= h; y += stepY) {
+        for (let x = -w; x <= w; x += stepX) {
+          ctx.strokeText(stamp, x, y);
+          ctx.fillText(stamp, x, y);
+        }
+      }
+      ctx.restore();
+    };
+    img.src = dataUrl;
+
+    return () => {
+      active = false;
+    };
+  }, [dataUrl]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+      className={`pointer-events-none select-none ${className || ''}`}
+      aria-label="صورة للعرض فقط"
+    />
+  );
 }
 
 export function MediaAttachmentPreview({
@@ -155,16 +227,18 @@ export function MediaAttachmentPreview({
               : 'border-slate-200 bg-slate-50 hover:border-emerald-600/50'
           }`}
         >
-          <img
-            src={dataUrl}
-            alt={displayCaption || 'صورة مرفقة من المدرسة'}
-            draggable={!viewOnly}
-            onDragStart={viewOnly ? (e) => e.preventDefault() : undefined}
-            onContextMenu={viewOnly ? (e) => e.preventDefault() : undefined}
-            className={`w-full max-h-64 object-cover ${
-              viewOnly ? 'pointer-events-none select-none' : ''
-            }`}
-          />
+          {viewOnly ? (
+            <ProtectedImageCanvas
+              dataUrl={dataUrl}
+              className="w-full max-h-64 object-cover block"
+            />
+          ) : (
+            <img
+              src={dataUrl}
+              alt={displayCaption || 'صورة مرفقة من المدرسة'}
+              className="w-full max-h-64 object-cover"
+            />
+          )}
           {viewOnly && (
             <div
               className="absolute inset-0 z-10"
@@ -235,16 +309,18 @@ export function MediaAttachmentPreview({
             onClick={(e) => e.stopPropagation()}
             onContextMenu={viewOnly ? (e) => e.preventDefault() : undefined}
           >
-            <img
-              src={dataUrl}
-              alt={displayCaption || 'صورة مرفقة من المدرسة'}
-              draggable={!viewOnly}
-              onDragStart={viewOnly ? (e) => e.preventDefault() : undefined}
-              onContextMenu={viewOnly ? (e) => e.preventDefault() : undefined}
-              className={`max-w-full max-h-[78vh] w-auto h-auto mx-auto rounded-lg object-contain ${
-                viewOnly ? 'pointer-events-none select-none' : ''
-              }`}
-            />
+            {viewOnly ? (
+              <ProtectedImageCanvas
+                dataUrl={dataUrl}
+                className="max-w-full max-h-[78vh] w-auto h-auto mx-auto rounded-lg block"
+              />
+            ) : (
+              <img
+                src={dataUrl}
+                alt={displayCaption || 'صورة مرفقة من المدرسة'}
+                className="max-w-full max-h-[78vh] w-auto h-auto mx-auto rounded-lg object-contain"
+              />
+            )}
             {viewOnly && (
               <div
                 className="absolute inset-0 z-10"

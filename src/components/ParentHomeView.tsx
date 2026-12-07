@@ -17,6 +17,7 @@ import {
   STAGE_IDS,
   StageId,
 } from '../types/wisaal';
+import { ParentPrivacyGuard } from './ParentPrivacyGuard';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface ParentHomeViewProps {
@@ -70,7 +71,7 @@ export function ParentHomeView({
   const [passInput, setPassInput] = useState<string>('');
   const [checkingPass, setCheckingPass] = useState<boolean>(false);
 
-  useViewOnlyProtection(true);
+  const { shieldActive, shieldReason, dismissShield } = useViewOnlyProtection(true);
 
   useEffect(() => {
     setSavedChildren(getSavedChildren());
@@ -145,6 +146,13 @@ export function ParentHomeView({
 
   return (
     <div className="min-h-screen bg-[#F4F6F5] text-slate-900 flex flex-col parent-view-only">
+      <ParentPrivacyGuard
+        enabled
+        shieldActive={shieldActive}
+        shieldReason={shieldReason}
+        onDismiss={dismissShield}
+        watermarkLabel={directory?.schoolName || 'بوابة أولياء الأمور'}
+      />
       <header className="sticky top-0 z-20 bg-white/88 backdrop-blur-md border-b border-slate-200/75">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">

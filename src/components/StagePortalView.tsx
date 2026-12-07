@@ -38,6 +38,7 @@ import {
 } from '../types/wisaal';
 import { ExternalPushBanner } from './ExternalPushBanner';
 import { MediaAttachmentPreview } from './MediaAttachmentPreview';
+import { ParentPrivacyGuard } from './ParentPrivacyGuard';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface StagePortalViewProps {
@@ -140,7 +141,7 @@ export function StagePortalView({
   const soundEnabledRef = useRef<boolean>(soundEnabled);
   const storageKeyPrefix = stageToken || demoPortal?.stageToken || 'demo';
 
-  useViewOnlyProtection(true);
+  const { shieldActive, shieldReason, dismissShield } = useViewOnlyProtection(true);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -370,6 +371,13 @@ export function StagePortalView({
 
   return (
     <div className="min-h-screen bg-[#F4F6F5] text-slate-900 pb-14 parent-view-only">
+      <ParentPrivacyGuard
+        enabled
+        shieldActive={shieldActive}
+        shieldReason={shieldReason}
+        onDismiss={dismissShield}
+        watermarkLabel={`${portal.schoolName} · ${portal.stageName}`}
+      />
       <header className="sticky top-0 z-20 bg-white/88 backdrop-blur-md border-b border-slate-200/75">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
