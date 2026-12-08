@@ -187,9 +187,19 @@ export default function App() {
         );
       } else if (code === 'auth/network-request-failed' || msg.includes('network-request-failed')) {
         setAuthError('تعذر الاتصال بخادم المصادقة. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
-      } else {
+      } else if (
+        msg.includes('requests-from-referer') ||
+        msg.includes('REFERRER_BLOCKED') ||
+        code === 'auth/api-key-not-valid' ||
+        code === 'auth/requests-from-referer-blocked'
+      ) {
         setAuthError(
-          'تعذر إتمام تسجيل الدخول عبر Google. تأكد من السماح بالنوافذ المنبثقة وتصريح النطاق في Firebase ثم أعد المحاولة.'
+          `تم حظر مفتاح Firebase بسبب قيود Google Cloud Console على النطاق (${window.location.origin}) أو الـ APIs. أعد ضبط Application restrictions إلى None أو أضف النطاق و Identity Toolkit API ثم احفظ.`
+        );
+      } else {
+        const detail = code ? ` (${code})` : '';
+        setAuthError(
+          `تعذر إتمام تسجيل الدخول عبر Google${detail}. تأكد من إعدادات مفتاح API في Google Cloud وتصريح النطاق في Firebase ثم أعد المحاولة.`
         );
       }
     } finally {
