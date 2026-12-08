@@ -172,6 +172,7 @@ export function StagePortalView({
       return;
     }
 
+    let hasInitializedSnapshot = false;
     lastSeenBroadcastIdRef.current = null;
     setFreshBroadcast(null);
     setLoading(true);
@@ -199,7 +200,7 @@ export function StagePortalView({
         const incomingBroadcast = nextData.latestBroadcast;
         if (incomingBroadcast?.id) {
           if (
-            lastSeenBroadcastIdRef.current !== null &&
+            hasInitializedSnapshot &&
             lastSeenBroadcastIdRef.current !== incomingBroadcast.id
           ) {
             setFreshBroadcast(incomingBroadcast);
@@ -222,6 +223,7 @@ export function StagePortalView({
           }
           lastSeenBroadcastIdRef.current = incomingBroadcast.id;
         }
+        hasInitializedSnapshot = true;
       },
       () => {
         setNotFound(true);

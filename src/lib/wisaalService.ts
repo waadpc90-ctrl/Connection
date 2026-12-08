@@ -80,14 +80,14 @@ export function generatePassToken(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `ws_${hex.slice(0, 22)}`;
+  return `ws_${hex}`;
 }
 
 export function generateStageToken(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `stg_${hex.slice(0, 22)}`;
+  return `stg_${hex}`;
 }
 
 // --- Smart Pass & Stage Portal URL Builders ---

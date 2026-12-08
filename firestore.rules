@@ -70,6 +70,10 @@ service cloud.firestore {
       return isVerified() && schoolId == request.auth.uid;
     }
 
+    function isExistingSchoolOwner(schoolId) {
+      return isSchoolOwner(schoolId) && exists(/databases/$(database)/documents/schools/$(schoolId));
+    }
+
     function checkStaffSchool(staffDoc, schoolId) {
       return staffDoc.data.schoolId == schoolId && staffDoc.data.ownerId == schoolId;
     }
@@ -103,11 +107,11 @@ service cloud.firestore {
     }
 
     function hasSchoolAccess(schoolId) {
-      return isSchoolOwner(schoolId) || isPrimaryAdmin() || isSchoolStaff(schoolId) || isAdmin();
+      return isPrimaryAdmin() || isExistingSchoolOwner(schoolId) || isSchoolStaff(schoolId) || isAdmin();
     }
 
     function canDeleteSchoolRecords(schoolId) {
-      return isSchoolOwner(schoolId) || isPrimaryAdmin() || isSchoolSeniorStaff(schoolId) || isAdmin();
+      return isPrimaryAdmin() || isExistingSchoolOwner(schoolId) || isSchoolSeniorStaff(schoolId) || isAdmin();
     }
 
     function isValidDateString(val) {
@@ -516,7 +520,7 @@ service cloud.firestore {
       allow get: if isValidEmailKey(memberEmail) && isVerified() && (
         (request.auth.token.email is string && request.auth.token.email.lower() == memberEmail) ||
         (resource != null && existing().ownerId == request.auth.uid) ||
-        (resource == null && isSchoolOwner(request.auth.uid)) ||
+        (resource == null && isExistingSchoolOwner(request.auth.uid)) ||
         isAdmin()
       );
       allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
@@ -528,7 +532,7 @@ service cloud.firestore {
         incoming().addedByUid == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        (isSchoolOwner(incoming().schoolId) || isAdmin());
+        (isExistingSchoolOwner(incoming().schoolId) || isAdmin());
 
       allow update: if isVerified() &&
         isValidEmailKey(memberEmail) &&
@@ -892,7 +896,8 @@ service cloud.firestore {
           incoming().endpoint == existing().endpoint &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['p256dh', 'auth', 'deviceLabel', 'updatedAt']);
+          incoming().diff(existing()).affectedKeys().hasOnly(['p256dh', 'auth', 'deviceLabel', 'updatedAt']) &&
+          exists(/databases/$(database)/documents/passes/$(passToken));
 
         allow delete: if isVerified() && isValidPassToken(passToken) && isValidSubId(subId) && (
           existing().schoolOwnerId == request.auth.uid || isSchoolStaff(existing().schoolOwnerId) || isAdmin()
@@ -934,7 +939,7 @@ service cloud.firestore {
         );
 
       allow delete: if isVerified() && isValidPassToken(stageToken) && (
-        isSchoolOwner(existing().schoolId) || isAdmin()
+        isExistingSchoolOwner(existing().schoolId) || isAdmin()
       );
 
       // Compressed Image Attachments linked to collective stage/section broadcasts
@@ -979,7 +984,8 @@ service cloud.firestore {
           incoming().endpoint == existing().endpoint &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['sectionId', 'p256dh', 'auth', 'deviceLabel', 'updatedAt']);
+          incoming().diff(existing()).affectedKeys().hasOnly(['sectionId', 'p256dh', 'auth', 'deviceLabel', 'updatedAt']) &&
+          exists(/databases/$(database)/documents/stagePortals/$(stageToken));
 
         allow delete: if isVerified() && isValidPassToken(stageToken) && isValidSubId(subId) && (
           existing().schoolOwnerId == request.auth.uid || isSchoolStaff(existing().schoolOwnerId) || isAdmin()
@@ -999,7 +1005,7 @@ service cloud.firestore {
         (portalId == incoming().schoolId || portalId == 'primary') &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
-        (isSchoolOwner(incoming().schoolId) || isAdmin());
+        (isExistingSchoolOwner(incoming().schoolId) || isAdmin());
 
       allow update: if isVerified() &&
         isValidId(portalId) &&
@@ -1011,7 +1017,7 @@ service cloud.firestore {
         (
           isAdmin() ||
           (
-            isSchoolOwner(existing().schoolId) &&
+            isExistingSchoolOwner(existing().schoolId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'schoolName', 'academicYear', 'stageNames', 'stageTokens', 'updatedAt'
             ])

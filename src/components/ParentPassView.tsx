@@ -65,6 +65,7 @@ export function ParentPassView({
       return;
     }
 
+    let hasInitializedSnapshot = false;
     lastSeenAlertIdRef.current = null;
     setLoading(true);
     setNotFound(false);
@@ -80,7 +81,7 @@ export function ParentPassView({
           const nextPass: StudentPass = { ...data, passToken: snap.id };
           if (
             nextPass.latestAlert?.id &&
-            lastSeenAlertIdRef.current &&
+            hasInitializedSnapshot &&
             lastSeenAlertIdRef.current !== nextPass.latestAlert.id
           ) {
             onNotify('success', nextPass.latestAlert.title);
@@ -100,6 +101,7 @@ export function ParentPassView({
           if (nextPass.latestAlert?.id) {
             lastSeenAlertIdRef.current = nextPass.latestAlert.id;
           }
+          hasInitializedSnapshot = true;
           if (!isAdminPreview) {
             saveChildPass({
               passToken: nextPass.passToken,

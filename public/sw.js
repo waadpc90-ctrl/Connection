@@ -1,6 +1,6 @@
 /* Wisaal Service Worker — External Web Push Notifications & Full Offline App Shell */
 
-const CACHE_NAME = 'tajmee-shell-v6';
+const CACHE_NAME = 'tajmee-shell-v7';
 const RELATIVE_SHELL_ASSETS = [
   './',
   'index.html',
@@ -17,11 +17,25 @@ function getScopeBase() {
 }
 
 function resolveInScope(relativePath) {
+  const scopeBase = getScopeBase();
   if (!relativePath || relativePath === './' || relativePath === '/') {
-    return getScopeBase();
+    return scopeBase;
   }
-  const clean = String(relativePath).replace(/^\.?\//, '');
-  return new URL(clean, getScopeBase()).href;
+  const raw = String(relativePath).trim();
+  // Reject absolute external URLs, protocol-relative URLs, or unsafe schemes (javascript:, data:, etc.)
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw) || raw.startsWith('//')) {
+    return scopeBase;
+  }
+  const clean = raw.replace(/^\.?\//, '');
+  try {
+    const resolved = new URL(clean, scopeBase);
+    if (resolved.origin !== self.location.origin || !resolved.href.startsWith(scopeBase)) {
+      return scopeBase;
+    }
+    return resolved.href;
+  } catch {
+    return scopeBase;
+  }
 }
 
 self.addEventListener('install', (event) => {

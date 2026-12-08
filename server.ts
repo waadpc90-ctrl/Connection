@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import type { Request, Response } from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -97,7 +98,80 @@ function loadFirebaseConfig(): FirebaseAppletConfig {
 }
 
 const firebaseCfg = loadFirebaseConfig();
-const PRIMARY_ADMIN_EMAIL = 'waadpc90@gmail.com';
+const PRIMARY_ADMIN_EMAIL = (process.env.PRIMARY_ADMIN_EMAIL || 'waadpc90@gmail.com')
+  .trim()
+  .toLowerCase();
+
+const SAFE_DOC_ID_REGEX = /^[a-zA-Z0-9_\-]{1,128}$/;
+
+interface RateBucket {
+  timestamps: number[];
+}
+
+const rateLimitStore = new Map<string, RateBucket>();
+
+function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const bucket = rateLimitStore.get(key) || { timestamps: [] };
+  bucket.timestamps = bucket.timestamps.filter((t) => t > cutoff);
+  if (bucket.timestamps.length >= maxRequests) {
+    rateLimitStore.set(key, bucket);
+    return false;
+  }
+  bucket.timestamps.push(now);
+  rateLimitStore.set(key, bucket);
+  if (rateLimitStore.size > 5000) {
+    for (const [k, b] of rateLimitStore.entries()) {
+      if (b.timestamps.length === 0 || b.timestamps[b.timestamps.length - 1] <= cutoff) {
+        rateLimitStore.delete(k);
+      }
+    }
+  }
+  return true;
+}
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim().slice(0, 64);
+  }
+  return (req.socket?.remoteAddress || 'unknown').slice(0, 64);
+}
+
+function sanitizePromptField(raw: string, maxLen: number): string {
+  return raw
+    .replace(/[\r\n\t\x00-\x1F\x7F]+/g, ' ')
+    .replace(/["`<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+const FIREBASE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+let cachedFirebaseCerts: Record<string, string> | null = null;
+let cachedFirebaseCertsExpiresAt = 0;
+
+async function getFirebasePublicCerts(forceRefresh = false): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (!forceRefresh && cachedFirebaseCerts && now < cachedFirebaseCertsExpiresAt) {
+    return cachedFirebaseCerts;
+  }
+  const resp = await fetch(FIREBASE_CERTS_URL, { method: 'GET' });
+  if (!resp.ok) {
+    if (cachedFirebaseCerts) return cachedFirebaseCerts;
+    throw new Error('Failed to fetch Firebase public certificates');
+  }
+  const certs = (await resp.json()) as Record<string, string>;
+  const cacheControl = resp.headers.get('cache-control') || '';
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+  const maxAgeSec = maxAgeMatch ? Math.min(86400, Math.max(60, Number(maxAgeMatch[1]))) : 3600;
+  cachedFirebaseCerts = certs;
+  cachedFirebaseCertsExpiresAt = now + maxAgeSec * 1000;
+  return certs;
+}
 
 async function verifyFirebaseBearerToken(
   req: Request
@@ -107,27 +181,83 @@ async function verifyFirebaseBearerToken(
   const idToken = header.slice('Bearer '.length).trim();
   if (!idToken || idToken.length > 4096) return null;
 
-  const apiKey = firebaseCfg.apiKey;
-  if (!apiKey) return null;
+  const projectId = firebaseCfg.projectId;
+  if (!projectId) return null;
 
   try {
-    const resp = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      }
-    );
-    if (!resp.ok) return null;
-    const data = (await resp.json()) as {
-      users?: Array<{ localId?: string; email?: string; emailVerified?: boolean }>;
+    const parts = idToken.split('.');
+    if (parts.length !== 3) return null;
+    const [headerB64, payloadB64, sigB64] = parts;
+
+    const decodedHeader = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8')) as {
+      alg?: unknown;
+      kid?: unknown;
     };
-    const user = data.users?.[0];
-    if (!user?.localId || !user.emailVerified) return null;
-    return { uid: user.localId, email: (user.email || '').trim().toLowerCase(), idToken };
+    if (decodedHeader.alg !== 'RS256' || typeof decodedHeader.kid !== 'string' || !decodedHeader.kid) {
+      return null;
+    }
+
+    let certs = await getFirebasePublicCerts(false);
+    let certPem = certs[decodedHeader.kid];
+    if (!certPem) {
+      certs = await getFirebasePublicCerts(true);
+      certPem = certs[decodedHeader.kid];
+    }
+    if (!certPem) return null;
+
+    const signatureValid = crypto.verify(
+      'RSA-SHA256',
+      Buffer.from(`${headerB64}.${payloadB64}`, 'utf8'),
+      certPem,
+      Buffer.from(sigB64, 'base64url')
+    );
+    if (!signatureValid) return null;
+
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+      aud?: unknown;
+      iss?: unknown;
+      sub?: unknown;
+      exp?: unknown;
+      iat?: unknown;
+      auth_time?: unknown;
+      email?: unknown;
+      email_verified?: unknown;
+    };
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.aud !== projectId) return null;
+    if (payload.iss !== `https://securetoken.google.com/${projectId}`) return null;
+    if (typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128) return null;
+    if (typeof payload.exp !== 'number' || payload.exp <= nowSec) return null;
+    if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) return null;
+    if (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + 300) return null;
+    if (payload.email_verified !== true) return null;
+
+    const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
+    return { uid: payload.sub, email, idToken };
   } catch {
     return null;
+  }
+}
+
+async function fetchFirestoreDocWithUserToken(
+  docPath: string,
+  idToken: string
+): Promise<{ exists: boolean; fields?: Record<string, { stringValue?: string }> }> {
+  const projectId = firebaseCfg.projectId;
+  const databaseId = firebaseCfg.firestoreDatabaseId || '(default)';
+  if (!projectId) return { exists: false };
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(databaseId)}/documents/${docPath}`;
+    const resp = await fetch(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    if (!resp.ok) return { exists: false };
+    const json = (await resp.json()) as { fields?: Record<string, { stringValue?: string }> };
+    return { exists: true, fields: json.fields };
+  } catch {
+    return { exists: false };
   }
 }
 
@@ -135,19 +265,26 @@ async function firestoreDocExistsWithUserToken(
   docPath: string,
   idToken: string
 ): Promise<boolean> {
-  const projectId = firebaseCfg.projectId;
-  const databaseId = firebaseCfg.firestoreDatabaseId || '(default)';
-  if (!projectId) return false;
-  try {
-    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(databaseId)}/documents/${docPath}`;
-    const resp = await fetch(url, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${idToken}` },
-    });
-    return resp.ok;
-  } catch {
-    return false;
-  }
+  const res = await fetchFirestoreDocWithUserToken(docPath, idToken);
+  return res.exists;
+}
+
+async function verifyStaffMembershipWithExistingSchool(
+  email: string,
+  idToken: string
+): Promise<boolean> {
+  if (!email) return false;
+  const staffRes = await fetchFirestoreDocWithUserToken(
+    `staffMembers/${encodeURIComponent(email)}`,
+    idToken
+  );
+  if (!staffRes.exists) return false;
+  const staffSchoolId = staffRes.fields?.schoolId?.stringValue || '';
+  if (!SAFE_DOC_ID_REGEX.test(staffSchoolId)) return false;
+  return firestoreDocExistsWithUserToken(
+    `schools/${encodeURIComponent(staffSchoolId)}`,
+    idToken
+  );
 }
 
 async function verifyAuthorizedSchoolAdmin(
@@ -171,12 +308,7 @@ async function verifyAuthorizedSchoolAdmin(
     firestoreDocExistsWithUserToken(`admins/${encodeURIComponent(caller.uid)}`, caller.idToken),
   ];
   if (caller.email) {
-    checks.push(
-      firestoreDocExistsWithUserToken(
-        `staffMembers/${encodeURIComponent(caller.email)}`,
-        caller.idToken
-      )
-    );
+    checks.push(verifyStaffMembershipWithExistingSchool(caller.email, caller.idToken));
   }
 
   const results = await Promise.all(checks);
@@ -220,13 +352,27 @@ function getAiClient(): GoogleGenAI | null {
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '10mb' }));
+
+  // Baseline HTTP security headers (iframe-compatible; strict-origin keeps URL tokens private while supporting API key referrer restrictions)
+  app.use((_req: Request, res: Response, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
+    next();
+  });
+
+  const devLocalOrigins =
+    process.env.NODE_ENV !== 'production'
+      ? ['http://localhost:3000', 'http://localhost:5173']
+      : [];
 
   const allowedOrigins = new Set(
     [
       'https://waadpc90-ctrl.github.io',
-      'http://localhost:3000',
-      'http://localhost:5173',
+      ...devLocalOrigins,
       ...(process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',') : []),
     ]
       .map((o) => o.trim())
@@ -234,6 +380,7 @@ async function startServer() {
   );
 
   app.use('/api', (req: Request, res: Response, next) => {
+    res.setHeader('Cache-Control', 'no-store');
     const origin = req.headers.origin;
     if (origin && allowedOrigins.has(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
@@ -256,6 +403,13 @@ async function startServer() {
       return;
     }
 
+    if (!checkRateLimit(`ai:${authResult.uid}`, 20, 10 * 60 * 1000)) {
+      res.status(429).json({
+        error: 'تم تجاوز الحد المسموح من طلبات قراءة الصور. يرجى الانتظار قليلاً ثم المحاولة.',
+      });
+      return;
+    }
+
     // 2. Validate inputs strictly
     const body = req.body as {
       imageBase64?: unknown;
@@ -275,7 +429,7 @@ async function startServer() {
       return;
     }
 
-    const subject = typeof body.subject === 'string' ? body.subject.trim().slice(0, 80) : '';
+    const subject = typeof body.subject === 'string' ? sanitizePromptField(body.subject, 80) : '';
     const maxScoreNum = typeof body.maxScore === 'number' && Number.isFinite(body.maxScore)
       ? Math.max(1, Math.min(1000, body.maxScore))
       : 100;
@@ -290,9 +444,9 @@ async function startServer() {
           typeof (s as SectionStudentInput).fullName === 'string'
       )
       .map((s) => ({
-        id: s.id.slice(0, 128),
-        fullName: s.fullName.trim().slice(0, 100),
-        studentCode: typeof s.studentCode === 'string' ? s.studentCode.trim().slice(0, 32) : '',
+        id: sanitizePromptField(s.id, 128),
+        fullName: sanitizePromptField(s.fullName, 100),
+        studentCode: typeof s.studentCode === 'string' ? sanitizePromptField(s.studentCode, 32) : '',
       }));
 
     const validStudentIds = new Set(sectionStudents.map((s) => s.id));
@@ -432,6 +586,13 @@ async function startServer() {
       return;
     }
 
+    if (!checkRateLimit(`ai:${authResult.uid}`, 20, 10 * 60 * 1000)) {
+      res.status(429).json({
+        error: 'تم تجاوز الحد المسموح من طلبات قراءة الصور. يرجى الانتظار قليلاً ثم المحاولة.',
+      });
+      return;
+    }
+
     const body = req.body as {
       imageBase64?: unknown;
       mimeType?: unknown;
@@ -462,9 +623,9 @@ async function startServer() {
           typeof (s as SectionStudentInput).fullName === 'string'
       )
       .map((s) => ({
-        id: s.id.slice(0, 128),
-        fullName: s.fullName.trim().slice(0, 100),
-        studentCode: typeof s.studentCode === 'string' ? s.studentCode.trim().slice(0, 32) : '',
+        id: sanitizePromptField(s.id, 128),
+        fullName: sanitizePromptField(s.fullName, 100),
+        studentCode: typeof s.studentCode === 'string' ? sanitizePromptField(s.studentCode, 32) : '',
       }));
 
     const validStudentIds = new Set(sectionStudents.map((s) => s.id));
@@ -606,6 +767,13 @@ async function startServer() {
       return;
     }
 
+    if (!checkRateLimit(`ai:${authResult.uid}`, 20, 10 * 60 * 1000)) {
+      res.status(429).json({
+        error: 'تم تجاوز الحد المسموح من طلبات قراءة الصور. يرجى الانتظار قليلاً ثم المحاولة.',
+      });
+      return;
+    }
+
     const body = req.body as {
       imageBase64?: unknown;
       mimeType?: unknown;
@@ -720,7 +888,11 @@ async function startServer() {
   });
 
   // Public VAPID key for parent browsers to subscribe to external OS Web Push notifications
-  app.get('/api/push/public-key', (_req: Request, res: Response) => {
+  app.get('/api/push/public-key', (req: Request, res: Response) => {
+    if (!checkRateLimit(`vapid:${getClientIp(req)}`, 60, 60 * 1000)) {
+      res.status(429).json({ error: 'تم تجاوز حد الطلبات المؤقت.' });
+      return;
+    }
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       publicKey: activeVapidKeys.publicKey,
@@ -733,6 +905,13 @@ async function startServer() {
     const authResult = await verifyAuthorizedSchoolAdmin(req);
     if (!authResult.ok) {
       res.status(authResult.status).json({ error: authResult.error });
+      return;
+    }
+
+    if (!checkRateLimit(`push:${authResult.uid}`, 30, 10 * 60 * 1000)) {
+      res.status(429).json({
+        error: 'تم تجاوز الحد المسموح لإرسال الإشعارات الخارجية مؤقتاً.',
+      });
       return;
     }
 
